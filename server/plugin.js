@@ -82,12 +82,18 @@ async function handleCallback(req, res, sessionId, cfg) {
   }
 
   try {
+    const codeVerifier = sessions.get(sessionId)?.codeVerifier
+    if (!codeVerifier) {
+      throw new Error('Missing PKCE code verifier for this session. Please try signing in again.')
+    }
+
     const tokenParams = new URLSearchParams({
       grant_type: 'authorization_code',
       client_id: cfg.SALESFORCE_CLIENT_ID,
       client_secret: cfg.SALESFORCE_CLIENT_SECRET,
       redirect_uri: cfg.SALESFORCE_REDIRECT_URI,
       code,
+      code_verifier: codeVerifier,
     })
 
     const tokenRes = await fetch(`${cfg.SALESFORCE_ORG_DOMAIN}/services/oauth2/token`, {
@@ -167,8 +173,16 @@ export function salesforcePlugin() {
           }
 
           const state = crypto.randomUUID()
+
+          // PKCE: generate a code verifier and its S256 challenge
+          const codeVerifier = crypto.randomBytes(64).toString('base64url')
+          const codeChallenge = crypto
+            .createHash('sha256')
+            .update(codeVerifier)
+            .digest('base64url')
+
           const existing = sessions.get(sessionId) || {}
-          sessions.set(sessionId, { ...existing, oauthState: state })
+          sessions.set(sessionId, { ...existing, oauthState: state, codeVerifier })
 
           const params = new URLSearchParams({
             client_id: cfg.SALESFORCE_CLIENT_ID,
@@ -176,6 +190,8 @@ export function salesforcePlugin() {
             response_type: 'code',
             scope: 'web api',
             state,
+            code_challenge: codeChallenge,
+            code_challenge_method: 'S256',
           })
           res.statusCode = 302
           res.setHeader(
