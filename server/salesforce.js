@@ -193,7 +193,7 @@ export async function handleCallback(req, res, cfg) {
     }
 
     const singleData = await singleRes.json()
-    const frontdoorUrl = singleData.frontdoor_url
+    const frontdoorUrl = singleData.frontdoor_uri
     if (!frontdoorUrl) throw new Error('No frontdoor_url in the single-access response. this is the singleRes: ' + JSON.stringify(singleData))
 
     // Store the frontdoor URL in a signed cookie (5 minutes) for /api/session.
