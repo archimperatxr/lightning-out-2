@@ -7,5 +7,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [salesforcePlugin()],
+    server: {
+      host: true,
+      allowedHosts: true,
+    },
   }
 })
