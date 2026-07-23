@@ -193,9 +193,8 @@ export async function handleCallback(req, res, cfg) {
     }
 
     const singleData = await singleRes.json()
-    console.log("Salesforce Error Response:", singleData);
     const frontdoorUrl = singleData.frontdoor_url
-    if (!frontdoorUrl) throw new Error('No frontdoor_url in the single-access response.')
+    if (!frontdoorUrl) throw new Error('No frontdoor_url in the single-access response. this is the singleRes: ' + singleData)
 
     // Store the frontdoor URL in a signed cookie (5 minutes) for /api/session.
     setSignedCookie(res, 'sf_frontdoor', frontdoorUrl, cfg.SESSION_SECRET, { maxAge: 300 })
