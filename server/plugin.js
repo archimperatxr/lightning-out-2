@@ -49,6 +49,19 @@ async function handleCallback(req, res, sessionId, cfg) {
   const code = url.searchParams.get('code')
   const error = url.searchParams.get('error')
   const errorDescription = url.searchParams.get('error_description')
+  const returnedState = url.searchParams.get('state')
+
+  const expectedState = sessions.get(sessionId)?.oauthState
+
+  if (!error && expectedState && returnedState !== expectedState) {
+    sessions.set(sessionId, {
+      authError: 'Invalid OAuth state parameter. Please try signing in again.',
+    })
+    res.statusCode = 302
+    res.setHeader('Location', '/')
+    res.end()
+    return
+  }
 
   if (error) {
     sessions.set(sessionId, {
@@ -147,10 +160,22 @@ export function salesforcePlugin() {
         const pathname = url.pathname
 
         if (pathname === '/oauth/login') {
+          let sessionId = getSessionId(req, cfg.SESSION_SECRET)
+          if (!sessionId) {
+            sessionId = crypto.randomUUID()
+            setSessionCookie(res, sessionId, cfg.SESSION_SECRET)
+          }
+
+          const state = crypto.randomUUID()
+          const existing = sessions.get(sessionId) || {}
+          sessions.set(sessionId, { ...existing, oauthState: state })
+
           const params = new URLSearchParams({
             client_id: cfg.SALESFORCE_CLIENT_ID,
             redirect_uri: cfg.SALESFORCE_REDIRECT_URI,
             response_type: 'code',
+            scope: 'web api',
+            state,
           })
           res.statusCode = 302
           res.setHeader(
