@@ -1,161 +1,357 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Case Management Portal</title>
-    <script type="module">
-      window.__SALESFORCE_CONFIG__ = {
-        orgDomain: import.meta.env.VITE_SALESFORCE_ORG_DOMAIN || '',
-        appId: import.meta.env.VITE_SALESFORCE_APP_ID || '',
-      };
-    </script>
-    <style>
-      :root {
-        font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-        line-height: 1.5;
-        font-weight: 400;
-        --color-bg: #f4f6f9;
-        --color-surface: #ffffff;
-        --color-border: #e5e8ec;
-        --color-text: #1a1a2e;
-        --color-text-muted: #5a6473;
-        --color-primary: #0176d3;
-        --color-primary-dark: #014486;
-        --color-error: #ba051f;
-        --color-error-bg: #fef2f2;
-        color: var(--color-text);
-        background-color: var(--color-bg);
-        font-synthesis: none;
-        text-rendering: optimizeLegibility;
-        -webkit-font-smoothing: antialiased;
-        -moz-osx-font-smoothing: grayscale;
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Case Management Portal</title>
+  <script type="module">
+    window.__SALESFORCE_CONFIG__ = {
+      orgDomain: import.meta.env.VITE_SALESFORCE_ORG_DOMAIN || '',
+      appId: import.meta.env.VITE_SALESFORCE_APP_ID || '',
+    };
+  </script>
+  <style>
+    :root {
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.5;
+      font-weight: 400;
+      --color-bg: #f4f6f9;
+      --color-surface: #ffffff;
+      --color-border: #e5e8ec;
+      --color-text: #1a1a2e;
+      --color-text-muted: #5a6473;
+      --color-primary: #0176d3;
+      --color-primary-dark: #014486;
+      --color-error: #ba051f;
+      --color-error-bg: #fef2f2;
+      color: var(--color-text);
+      background-color: var(--color-bg);
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #app {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    .portal-header {
+      background: var(--color-surface);
+      border-bottom: 1px solid var(--color-border);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+
+    .portal-header__inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 1.5rem;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .portal-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .portal-brand__mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, var(--color-primary), var(--color-primary-dark));
+    }
+
+    .portal-brand__name {
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .portal-header__env {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--color-text-muted);
+      background: var(--color-bg);
+      padding: 0.3rem 0.7rem;
+      border-radius: 999px;
+      border: 1px solid var(--color-border);
+    }
+
+    .portal-main {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      padding: 2rem 1.5rem;
+    }
+
+    .portal-card {
+      width: 100%;
+      max-width: 1200px;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+      padding: 1.5rem;
+      min-height: 60vh;
+      position: relative;
+    }
+
+    .portal-card lightning-out-application,
+    .portal-card c-case-manager {
+      display: block;
+    }
+
+    .portal-loader {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      background: var(--color-surface);
+      border-radius: 12px;
+      transition: opacity 0.4s ease;
+    }
+
+    .portal-loader--hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .portal-loader__spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid var(--color-border);
+      border-top-color: var(--color-primary);
+      border-radius: 50%;
+      animation: portal-spin 0.8s linear infinite;
+    }
+
+    .portal-loader__text {
+      margin: 0;
+      color: var(--color-text-muted);
+      font-size: 0.92rem;
+    }
+
+    @keyframes portal-spin {
+      to {
+        transform: rotate(360deg);
       }
-      * { box-sizing: border-box; }
-      body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
-      #app { flex: 1; display: flex; flex-direction: column; min-height: 100vh; }
-      .portal-header { background: var(--color-surface); border-bottom: 1px solid var(--color-border); box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
-      .portal-header__inner { max-width: 1200px; margin: 0 auto; padding: 0 1.5rem; height: 64px; display: flex; align-items: center; justify-content: space-between; }
-      .portal-brand { display: flex; align-items: center; gap: 0.6rem; }
-      .portal-brand__mark { width: 28px; height: 28px; border-radius: 7px; background: linear-gradient(135deg, var(--color-primary), var(--color-primary-dark)); }
-      .portal-brand__name { font-size: 1.1rem; font-weight: 600; letter-spacing: -0.01em; }
-      .portal-header__env { font-size: 0.78rem; font-weight: 500; color: var(--color-text-muted); background: var(--color-bg); padding: 0.3rem 0.7rem; border-radius: 999px; border: 1px solid var(--color-border); }
-      .portal-main { flex: 1; display: flex; justify-content: center; padding: 2rem 1.5rem; }
-      .portal-card { width: 100%; max-width: 1200px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); padding: 1.5rem; min-height: 60vh; position: relative; }
-      .portal-card lightning-out-application, .portal-card c-case-manager { display: block; }
-      .portal-loader { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; background: var(--color-surface); border-radius: 12px; transition: opacity 0.4s ease; }
-      .portal-loader--hidden { opacity: 0; pointer-events: none; }
-      .portal-loader__spinner { width: 36px; height: 36px; border: 3px solid var(--color-border); border-top-color: var(--color-primary); border-radius: 50%; animation: portal-spin 0.8s linear infinite; }
-      .portal-loader__text { margin: 0; color: var(--color-text-muted); font-size: 0.92rem; }
-      @keyframes portal-spin { to { transform: rotate(360deg); } }
-      .portal-footer { text-align: center; padding: 1.25rem; font-size: 0.8rem; color: var(--color-text-muted); }
-      .portal-error { background: var(--color-error-bg); border: 1px solid #fecaca; color: var(--color-error); padding: 1rem 1.25rem; border-radius: 10px; margin-bottom: 1.5rem; font-size: 0.9rem; }
-      .portal-auth { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; padding: 3rem 1rem; text-align: center; }
-      .portal-auth__title { font-size: 1.25rem; font-weight: 600; margin: 0; }
-      .portal-auth__desc { color: var(--color-text-muted); margin: 0; max-width: 420px; }
-      .portal-btn { display: inline-flex; align-items: center; gap: 0.5rem; background: var(--color-primary); color: #fff; border: none; padding: 0.7rem 1.5rem; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; text-decoration: none; transition: background 0.2s ease; }
-      .portal-btn:hover { background: var(--color-primary-dark); }
-      @media (max-width: 640px) {
-        .portal-header__inner { padding: 0 1rem; }
-        .portal-main { padding: 1rem; }
-        .portal-card { padding: 1rem; }
+    }
+
+    .portal-footer {
+      text-align: center;
+      padding: 1.25rem;
+      font-size: 0.8rem;
+      color: var(--color-text-muted);
+    }
+
+    .portal-error {
+      background: var(--color-error-bg);
+      border: 1px solid #fecaca;
+      color: var(--color-error);
+      padding: 1rem 1.25rem;
+      border-radius: 10px;
+      margin-bottom: 1.5rem;
+      font-size: 0.9rem;
+    }
+
+    .portal-auth {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.25rem;
+      padding: 3rem 1rem;
+      text-align: center;
+    }
+
+    .portal-auth__title {
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .portal-auth__desc {
+      color: var(--color-text-muted);
+      margin: 0;
+      max-width: 420px;
+    }
+
+    .portal-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--color-primary);
+      color: #fff;
+      border: none;
+      padding: 0.7rem 1.5rem;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.2s ease;
+    }
+
+    .portal-btn:hover {
+      background: var(--color-primary-dark);
+    }
+
+    @media (max-width: 640px) {
+      .portal-header__inner {
+        padding: 0 1rem;
       }
-    </style>
-  </head>
-  <body>
-    <div id="app">
-      <header class="portal-header">
-        <div class="portal-header__inner">
-          <div class="portal-brand">
-            <span class="portal-brand__mark"></span>
-            <span class="portal-brand__name">Case Management</span>
-          </div>
-          <span class="portal-header__env">Salesforce Sandbox</span>
+
+      .portal-main {
+        padding: 1rem;
+      }
+
+      .portal-card {
+        padding: 1rem;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="app">
+    <header class="portal-header">
+      <div class="portal-header__inner">
+        <div class="portal-brand">
+          <span class="portal-brand__mark"></span>
+          <span class="portal-brand__name">Case Management</span>
         </div>
-      </header>
+        <span class="portal-header__env">Salesforce Sandbox</span>
+      </div>
+    </header>
 
-      <main class="portal-main">
-        <div class="portal-card" id="portal-content">
-          <div class="portal-loader" id="portal-loader">
-            <div class="portal-loader__spinner"></div>
-            <p class="portal-loader__text">Loading…</p>
-          </div>
+    <main class="portal-main">
+      <div class="portal-card" id="portal-content">
+        <div class="portal-loader" id="portal-loader">
+          <div class="portal-loader__spinner"></div>
+          <p class="portal-loader__text">Loading…</p>
         </div>
-      </main>
+      </div>
+    </main>
 
-      <footer class="portal-footer">
-        <span>Powered by Salesforce Lightning Out 2.0</span>
-      </footer>
-    </div>
+    <footer class="portal-footer">
+      <span>Powered by Salesforce Lightning Out 2.0</span>
+    </footer>
+  </div>
 
-    <script type="module">
-      async function init() {
-        const content = document.getElementById('portal-content');
-        const loader = document.getElementById('portal-loader');
-        const config = window.__SALESFORCE_CONFIG__ || {};
+  <script type="module">
+    async function init() {
+      const content = document.getElementById('portal-content');
+      const loader = document.getElementById('portal-loader');
+      const config = window.__SALESFORCE_CONFIG__ || {};
 
-        try {
-          const res = await fetch('/api/session');
-          const data = await res.json();
+      try {
+        const res = await fetch('/api/session');
+        const data = await res.json();
 
-          if (data.error) {
-            content.innerHTML = '<div class="portal-error">' + escapeHtml(data.error) + '</div>' + authScreen();
-            loader.classList.add('portal-loader--hidden');
-            return;
-          }
-
-          if (!data.frontdoorUrl) {
-            content.innerHTML = authScreen();
-            loader.classList.add('portal-loader--hidden');
-            return;
-          }
-
-          // Authenticated: render the Lightning Out component
-          const scriptSrc = config.orgDomain + '/lightning/lightning.out.latest/index.iife.prod.js';
-          const script = document.createElement('script');
-          script.src = scriptSrc;
-          script.async = true;
-          document.head.appendChild(script);
-
-          content.innerHTML =
-            '<lightning-out-application app-id="' + escapeHtml(config.appId) + '" ' +
-            'components="c-case-manager" ' +
-            'frontdoor-url="' + escapeHtml(data.frontdoorUrl) + '">' +
-            '</lightning-out-application>' +
-            '<c-case-manager></c-case-manager>';
-
-          var cm = content.querySelector('c-case-manager');
-          function hideLoader() { loader.classList.add('portal-loader--hidden'); }
-          if (cm) {
-            var obs = new MutationObserver(function () {
-              if (cm.shadowRoot || cm.childNodes.length) { hideLoader(); obs.disconnect(); }
-            });
-            obs.observe(cm, { childList: true, subtree: true, attributes: true });
-          }
-          setTimeout(hideLoader, 15000);
-        } catch (err) {
-          content.innerHTML = '<div class="portal-error">Failed to check session: ' + escapeHtml(String(err)) + '</div>' + authScreen();
+        if (data.error) {
+          content.innerHTML = '<div class="portal-error">' + escapeHtml(data.error) + '</div>' + authScreen();
           loader.classList.add('portal-loader--hidden');
+          return;
         }
-      }
 
-      function authScreen() {
-        return '<div class="portal-auth">' +
-          '<h2 class="portal-auth__title">Sign in to Salesforce</h2>' +
-          '<p class="portal-auth__desc">You need to authenticate with Salesforce to view the case manager.</p>' +
-          '<a class="portal-btn" href="/oauth/login">Connect to Salesforce</a>' +
-          '</div>';
-      }
+        if (!data.frontdoorUrl) {
+          content.innerHTML = authScreen();
+          loader.classList.add('portal-loader--hidden');
+          return;
+        }
 
-      function escapeHtml(value) {
-        return String(value)
-          .replace(/&/g, '&amp;')
-          .replace(/"/g, '&quot;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;');
-      }
+        // Authenticated: render the Lightning Out component
+        const scriptSrc = config.orgDomain + '/lightning/lightning.out.latest/index.iife.prod.js';
+        const script = document.createElement('script');
+        script.src = scriptSrc;
+        script.async = true;
+        document.head.appendChild(script);
 
-      init();
-    </script>
-  </body>
+        content.innerHTML =
+          '<lightning-out-application app-id="' + escapeHtml(config.appId) + '" ' +
+          'components="c-case-manager" ' +
+          'frontdoor-url="' + escapeHtml(data.frontdoorUrl) + '">' +
+          '</lightning-out-application>' +
+          '<c-case-manager></c-case-manager>';
+
+        var cm = content.querySelector('c-case-manager');
+        function hideLoader() { loader.classList.add('portal-loader--hidden'); }
+        if (cm) {
+          var obs = new MutationObserver(function () {
+            if (cm.shadowRoot || cm.childNodes.length) { hideLoader(); obs.disconnect(); }
+          });
+          obs.observe(cm, { childList: true, subtree: true, attributes: true });
+        }
+        setTimeout(hideLoader, 15000);
+      } catch (err) {
+        content.innerHTML = '<div class="portal-error">Failed to check session: ' + escapeHtml(String(err)) + '</div>' + authScreen();
+        loader.classList.add('portal-loader--hidden');
+      }
+    }
+
+    window.openAuthPopup = function () {
+      const width = 500;
+      const height = 700;
+      // Center the popup on the user's screen
+      const left = (screen.width - width) / 2;
+      const top = (screen.height - height) / 2;
+
+      window.open('/oauth/login', 'SFLogin', 'width=' + width + ',height=' + height + ',left=' + left + ',top=' + top + ',scrollbars=yes');
+    };
+
+    // Listen for the success/failure message from our popup window
+    window.addEventListener('message', (event) => {
+      if (event.origin === window.location.origin && event.data && event.data.type === 'oauth_complete') {
+        const loader = document.getElementById('portal-loader');
+        if (loader) {
+          loader.querySelector('.portal-loader__text').innerText = 'Authentication complete. Loading Salesforce...';
+          loader.classList.remove('portal-loader--hidden');
+        }
+        // Re-trigger the init sequence to fetch the newly set session cookie
+        init();
+      }
+    });
+
+    function authScreen() {
+      return '<div class="portal-auth">' +
+        '<h2 class="portal-auth__title">Sign in to Salesforce</h2>' +
+        '<p class="portal-auth__desc">You need to authenticate with Salesforce to view the case manager.</p>' +
+        '<a class="portal-btn" href="/oauth/login">Connect to Salesforce</a>' +
+        '</div>';
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    init();
+  </script>
+</body>
+
 </html>
