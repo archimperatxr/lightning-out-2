@@ -311,15 +311,36 @@
       }
     }
 
-    window.openAuthPopup = function () {
+    window.openAuthPopup = function() {
       const width = 500;
       const height = 700;
-      // Center the popup on the user's screen
       const left = (screen.width - width) / 2;
       const top = (screen.height - height) / 2;
-
-      window.open('/oauth/login', 'SFLogin', 'width=' + width + ',height=' + height + ',left=' + left + ',top=' + top + ',scrollbars=yes');
+      
+      try {
+        const popup = window.open('/oauth/login', 'SFLogin', 'width=' + width + ',height=' + height + ',left=' + left + ',top=' + top + ',scrollbars=yes');
+        
+        // Check if the browser or iframe sandbox blocked the pop-up
+        if (!popup || popup.closed || typeof popup.closed === 'undefined') {
+          showPopupError('Pop-up blocked! Because you are in an online IDE preview, pop-ups are restricted. Please click the "Open in New Tab" icon in the top right of the preview pane to test this feature.');
+        }
+      } catch (e) {
+        showPopupError('Pop-up failed to open: ' + e.message);
+      }
     };
+
+    function showPopupError(msg) {
+      const authDiv = document.querySelector('.portal-auth');
+      if (authDiv) {
+        let err = authDiv.querySelector('.popup-err');
+        if (!err) {
+          err = document.createElement('div');
+          err.className = 'portal-error popup-err';
+          authDiv.insertBefore(err, authDiv.firstChild);
+        }
+        err.innerText = msg;
+      }
+    }
 
     // Listen for the success/failure message from our popup window
     window.addEventListener('message', (event) => {
@@ -338,7 +359,7 @@
       return '<div class="portal-auth">' +
         '<h2 class="portal-auth__title">Sign in to Salesforce</h2>' +
         '<p class="portal-auth__desc">You need to authenticate with Salesforce to view the case manager.</p>' +
-        '<button class="portal-btn" onclick="openAuthPopup()">Connect to Salesforce</button>' +
+        '<button class="portal-btn" onclick="window.openAuthPopup()">Connect to Salesforce</button>' +
         '</div>';
     }
 
