@@ -81,6 +81,27 @@ function clearCookie(res, name) {
   appendCookie(res, `${name}=; HttpOnly; Path=/; SameSite=Lax; Secure; Max-Age=0`)
 }
 
+// Instead of redirecting home, we render a script that talks to the parent window
+function closeAuthPopup(res) {
+  res.statusCode = 200
+  res.setHeader('Content-Type', 'text/html')
+  res.end(`
+    <!DOCTYPE html>
+    <html>
+      <head><title>Authenticating...</title></head>
+      <body>
+        <script>
+          if (window.opener) {
+            window.opener.postMessage({ type: 'oauth_complete' }, window.location.origin);
+          }
+          window.close();
+        </script>
+        <p>Authentication complete. You can close this window.</p>
+      </body>
+    </html>
+  `)
+}
+
 function redirectHome(res) {
   res.statusCode = 302
   res.setHeader('Location', '/')
@@ -136,7 +157,8 @@ export async function handleCallback(req, res, cfg) {
 
   const fail = (message) => {
     setSignedCookie(res, 'sf_error', message, cfg.SESSION_SECRET, { maxAge: 120 })
-    redirectHome(res)
+    // redirectHome(res)
+    closeAuthPopup(res) // Send failure signal to parent window
   }
 
   if (error) {
@@ -198,7 +220,8 @@ export async function handleCallback(req, res, cfg) {
 
     // Store the frontdoor URL in a signed cookie (5 minutes) for /api/session.
     setSignedCookie(res, 'sf_frontdoor', frontdoorUrl, cfg.SESSION_SECRET, { maxAge: 300 })
-    redirectHome(res)
+    // redirectHome(res)
+    closeAuthPopup(res)
   } catch (err) {
     fail(err instanceof Error ? err.message : String(err))
   }
