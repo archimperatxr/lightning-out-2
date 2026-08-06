@@ -220,7 +220,7 @@ export async function handleCallback(req, res, cfg) {
     const singleData = await singleRes.json()
     // Account for both _url and _uri naming conventions depending on the Salesforce release
     const frontdoorUrl = singleData.frontdoor_uri || singleData.frontdoor_url;
-    
+
     if (!frontdoorUrl) throw new Error('No frontdoor_url or frontdoor_uri in the single-access response. Response: ' + JSON.stringify(singleData))
 
     // Store the frontdoor URL in a signed cookie (5 minutes) for /api/session.
