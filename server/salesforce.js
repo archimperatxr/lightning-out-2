@@ -13,7 +13,6 @@ export function getEnv(env = process.env) {
   }
 }
 
-/* ----------------------------- cookie helpers ----------------------------- */
 
 function parseCookies(req) {
   const cookieHeader = req.headers.cookie || ''
@@ -32,13 +31,11 @@ function sign(value, secret) {
   return crypto.createHmac('sha256', secret).update(value).digest('base64url')
 }
 
-// Encode an arbitrary string value into a signed, tamper-proof cookie payload.
 function signValue(value, secret) {
   const encoded = Buffer.from(String(value), 'utf8').toString('base64url')
   return `${encoded}.${sign(encoded, secret)}`
 }
 
-// Verify + decode a signed cookie payload. Returns null when missing/invalid.
 function readSignedValue(raw, secret) {
   if (!raw) return null
   const idx = raw.lastIndexOf('.')
@@ -53,11 +50,11 @@ function readSignedValue(raw, secret) {
   }
 }
 
+
 function getCookie(req, name, secret) {
   return readSignedValue(parseCookies(req)[name], secret)
 }
 
-// Accumulate Set-Cookie headers without clobbering earlier ones.
 function appendCookie(res, cookieStr) {
   const prev = res.getHeader('Set-Cookie')
   if (!prev) res.setHeader('Set-Cookie', [cookieStr])
@@ -81,8 +78,12 @@ function clearCookie(res, name) {
   appendCookie(res, `${name}=; HttpOnly; Path=/; SameSite=Lax; Secure; Max-Age=0`)
 }
 
+
 // Instead of redirecting home, we render a script that talks to the parent window
-function closeAuthPopup(res) {
+// We pass the frontdoorUrl directly back to avoid an extra network roundtrip on the client
+function closeAuthPopup(res, frontdoorUrl = null) {
+  const safeUrl = frontdoorUrl ? JSON.stringify(frontdoorUrl) : 'null';
+  
   res.statusCode = 200
   res.setHeader('Content-Type', 'text/html')
   res.end(`
@@ -94,7 +95,7 @@ function closeAuthPopup(res) {
           if (window.opener) {
             window.opener.postMessage({ 
               type: 'oauth_complete',
-              frontdoorUrl: ${frontdoorUrl ? `"${frontdoorUrl}"` : 'null'}
+              frontdoorUrl: ${safeUrl}
             }, window.location.origin);
           }
           window.close();
@@ -105,27 +106,17 @@ function closeAuthPopup(res) {
   `)
 }
 
-function redirectHome(res) {
-  res.statusCode = 302
-  res.setHeader('Location', '/')
-  res.end()
-}
-
 function getUrl(req) {
   const host = req.headers.host || 'localhost'
   return new URL(req.url, `http://${host}`)
 }
 
-/* ------------------------------- handlers -------------------------------- */
 
 export function handleLogin(req, res, cfg) {
   const state = crypto.randomUUID()
-
-  // PKCE: generate a code verifier and its S256 challenge.
   const codeVerifier = crypto.randomBytes(64).toString('base64url')
   const codeChallenge = crypto.createHash('sha256').update(codeVerifier).digest('base64url')
 
-  // Persist state + verifier in short-lived signed cookies (10 minutes).
   setSignedCookie(res, 'sf_state', state, cfg.SESSION_SECRET, { maxAge: 600 })
   setSignedCookie(res, 'sf_verifier', codeVerifier, cfg.SESSION_SECRET, { maxAge: 600 })
 
@@ -144,6 +135,7 @@ export function handleLogin(req, res, cfg) {
   res.end()
 }
 
+
 export async function handleCallback(req, res, cfg) {
   const url = getUrl(req)
   const code = url.searchParams.get('code')
@@ -154,18 +146,17 @@ export async function handleCallback(req, res, cfg) {
   const expectedState = getCookie(req, 'sf_state', cfg.SESSION_SECRET)
   const codeVerifier = getCookie(req, 'sf_verifier', cfg.SESSION_SECRET)
 
-  // Clear the transient PKCE/state cookies regardless of outcome.
   clearCookie(res, 'sf_state')
   clearCookie(res, 'sf_verifier')
 
   const fail = (message) => {
     setSignedCookie(res, 'sf_error', message, cfg.SESSION_SECRET, { maxAge: 120 })
-    // redirectHome(res)
-    closeAuthPopup(res) // Send failure signal to parent window
+    // Close the popup with NO URL so the frontend knows there was an error
+    closeAuthPopup(res)
   }
 
   if (error) {
-    return fail(`Salesforce returned an error: ${error}${errorDescription ? ' — ' + errorDescription : ''}`)
+    return fail(`Salesforce error: ${error}${errorDescription ? ' — ' + errorDescription : ''}`)
   }
   if (!expectedState || returnedState !== expectedState) {
     return fail('Invalid OAuth state parameter. Please try signing in again.')
@@ -178,6 +169,7 @@ export async function handleCallback(req, res, cfg) {
   }
 
   try {
+    // 1. Exchange the auth code for a standard access token
     const tokenParams = new URLSearchParams({
       grant_type: 'authorization_code',
       client_id: cfg.SALESFORCE_CLIENT_ID,
@@ -202,6 +194,8 @@ export async function handleCallback(req, res, cfg) {
     const accessToken = tokenData.access_token
     if (!accessToken) throw new Error('No access_token in the token response.')
 
+
+    // 2. Exchange access token for time-bound single access Frontdoor URL
     const singleAccessParams = new URLSearchParams({ app_id: cfg.SALESFORCE_APP_ID })
     const singleRes = await fetch(`${cfg.SALESFORCE_ORG_DOMAIN}/services/oauth2/singleaccess`, {
       method: 'POST',
@@ -218,14 +212,18 @@ export async function handleCallback(req, res, cfg) {
     }
 
     const singleData = await singleRes.json()
-    // Account for both _url and _uri naming conventions depending on the Salesforce release
-    const frontdoorUrl = singleData.frontdoor_uri || singleData.frontdoor_url;
+    // Support both schema naming conventions securely
+    const frontdoorUrl = singleData.frontdoor_uri || singleData.frontdoor_url
+    
+    if (!frontdoorUrl) {
+        throw new Error('No frontdoor_url or frontdoor_uri in the single-access response. Response: ' + JSON.stringify(singleData))
+    }
 
-    if (!frontdoorUrl) throw new Error('No frontdoor_url or frontdoor_uri in the single-access response. Response: ' + JSON.stringify(singleData))
-
-    // Store the frontdoor URL in a signed cookie (5 minutes) for /api/session.
+    // 3. Store in session (for manual page refreshes later)
     setSignedCookie(res, 'sf_frontdoor', frontdoorUrl, cfg.SESSION_SECRET, { maxAge: 300 })
-    closeAuthPopup(res, frontdoorUrl) // Send success signal to parent window
+    
+    // 4. Send success signal WITH the URL payload directly back to parent window
+    closeAuthPopup(res, frontdoorUrl)
   } catch (err) {
     fail(err instanceof Error ? err.message : String(err))
   }
@@ -235,7 +233,6 @@ export function handleSession(req, res, cfg) {
   const frontdoorUrl = getCookie(req, 'sf_frontdoor', cfg.SESSION_SECRET) || ''
   const authError = getCookie(req, 'sf_error', cfg.SESSION_SECRET) || ''
 
-  // One-shot read: clear the error so it doesn't persist across reloads.
   if (authError) clearCookie(res, 'sf_error')
 
   res.statusCode = 200
