@@ -262,25 +262,37 @@
 
   <script type="module">
     async function init() {
-      const content = document.getElementById('portal-content');
-      const loader = document.getElementById('portal-loader');
-      const config = window.__SALESFORCE_CONFIG__ || {};
+        const content = document.getElementById('portal-content');
+        const loader = document.getElementById('portal-loader');
+        const config = window.__SALESFORCE_CONFIG__ || {};
 
-      try {
-        const res = await fetch('/api/session');
-        const data = await res.json();
+        try {
+          const res = await fetch('/api/session');
+          const data = await res.json();
 
-        if (data.error) {
-          content.innerHTML = '<div class="portal-error">' + escapeHtml(data.error) + '</div>' + authScreen();
+          if (data.error) {
+            content.innerHTML = '<div class="portal-error">' + escapeHtml(data.error) + '</div>' + authScreen();
+            loader.classList.add('portal-loader--hidden');
+            return;
+          }
+
+          if (!data.frontdoorUrl) {
+            content.innerHTML = authScreen();
+            loader.classList.add('portal-loader--hidden');
+            return;
+          }
+
+          renderSalesforce(data.frontdoorUrl);
+        } catch (err) {
+          content.innerHTML = '<div class="portal-error">Failed to check session: ' + escapeHtml(String(err)) + '</div>' + authScreen();
           loader.classList.add('portal-loader--hidden');
-          return;
         }
+      }
 
-        if (!data.frontdoorUrl) {
-          content.innerHTML = authScreen();
-          loader.classList.add('portal-loader--hidden');
-          return;
-        }
+      function renderSalesforce(frontdoorUrl) {
+        const content = document.getElementById('portal-content');
+        const loader = document.getElementById('portal-loader');
+        const config = window.__SALESFORCE_CONFIG__ || {};
 
         // Authenticated: render the Lightning Out component
         const scriptSrc = config.orgDomain + '/lightning/lightning.out.latest/index.iife.prod.js';
@@ -292,7 +304,7 @@
         content.innerHTML =
           '<lightning-out-application app-id="' + escapeHtml(config.appId) + '" ' +
           'components="c-case-manager" ' +
-          'frontdoor-url="' + escapeHtml(data.frontdoorUrl) + '">' +
+          'frontdoor-url="' + escapeHtml(frontdoorUrl) + '">' +
           '</lightning-out-application>' +
           '<c-case-manager></c-case-manager>';
 
@@ -305,11 +317,7 @@
           obs.observe(cm, { childList: true, subtree: true, attributes: true });
         }
         setTimeout(hideLoader, 15000);
-      } catch (err) {
-        content.innerHTML = '<div class="portal-error">Failed to check session: ' + escapeHtml(String(err)) + '</div>' + authScreen();
-        loader.classList.add('portal-loader--hidden');
       }
-    }
 
     window.openAuthPopup = function() {
       const width = 500;
@@ -344,16 +352,22 @@
 
     // Listen for the success/failure message from our popup window
     window.addEventListener('message', (event) => {
-      if (event.origin === window.location.origin && event.data && event.data.type === 'oauth_complete') {
-        const loader = document.getElementById('portal-loader');
-        if (loader) {
-          loader.querySelector('.portal-loader__text').innerText = 'Authentication complete. Loading Salesforce...';
-          loader.classList.remove('portal-loader--hidden');
+        if (event.origin === window.location.origin && event.data && event.data.type === 'oauth_complete') {
+          const loader = document.getElementById('portal-loader');
+          if (loader) {
+            loader.querySelector('.portal-loader__text').innerText = 'Authentication complete. Loading Salesforce...';
+            loader.classList.remove('portal-loader--hidden');
+          }
+          
+          if (event.data.frontdoorUrl) {
+            // If the popup handed us the url directly, render immediately!
+            renderSalesforce(event.data.frontdoorUrl);
+          } else {
+            // Otherwise fall back to hitting the session endpoint
+            init();
+          }
         }
-        // Re-trigger the init sequence to fetch the newly set session cookie
-        init();
-      }
-    });
+      });
 
     function authScreen() {
       return '<div class="portal-auth">' +
