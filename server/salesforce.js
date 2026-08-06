@@ -92,7 +92,10 @@ function closeAuthPopup(res) {
       <body>
         <script>
           if (window.opener) {
-            window.opener.postMessage({ type: 'oauth_complete' }, window.location.origin);
+            window.opener.postMessage({ 
+              type: 'oauth_complete',
+              frontdoorUrl: ${frontdoorUrl ? `"${frontdoorUrl}"` : 'null'}
+            }, window.location.origin);
           }
           window.close();
         </script>
@@ -215,13 +218,14 @@ export async function handleCallback(req, res, cfg) {
     }
 
     const singleData = await singleRes.json()
-    const frontdoorUrl = singleData.frontdoor_uri
-    if (!frontdoorUrl) throw new Error('No frontdoor_url in the single-access response. this is the singleRes: ' + JSON.stringify(singleData))
+    // Account for both _url and _uri naming conventions depending on the Salesforce release
+    const frontdoorUrl = singleData.frontdoor_uri || singleData.frontdoor_url;
+    
+    if (!frontdoorUrl) throw new Error('No frontdoor_url or frontdoor_uri in the single-access response. Response: ' + JSON.stringify(singleData))
 
     // Store the frontdoor URL in a signed cookie (5 minutes) for /api/session.
     setSignedCookie(res, 'sf_frontdoor', frontdoorUrl, cfg.SESSION_SECRET, { maxAge: 300 })
-    // redirectHome(res)
-    closeAuthPopup(res)
+    closeAuthPopup(res, frontdoorUrl) // Send success signal to parent window
   } catch (err) {
     fail(err instanceof Error ? err.message : String(err))
   }
